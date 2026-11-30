@@ -1,9 +1,39 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {SAMPLE, REVISION, istDate, optionsFor, parseTrip, problem} from '../public/trip.mjs';
+import {SAMPLE, REVISION, TAMIL_SAMPLE, TAMIL_REVISION, istDate, optionsFor, parseTrip, problem} from '../public/trip.mjs';
 
 const day = '2026-11-30';
 const baseline = parseTrip(SAMPLE, {}, '', day).patch;
+
+test('parses a Chennai plan in Tamil and estimates both Chennai routes', () => {
+  const {patch: trip, doubts} = parseTrip(TAMIL_SAMPLE, {}, '', day);
+  assert.deepEqual(doubts, {});
+  assert.deepEqual(trip, {
+    origin: 'Chennai', people: 6, places: ['Puducherry', 'Mahabalipuram'], budget: 6000,
+    departure: '2026-12-04', departureTime: 'morning', returnDate: '2026-12-06', returnTime: 'evening'
+  });
+  assert.equal(problem(trip), '');
+  const options = optionsFor(trip);
+  assert.match(options[0].transport, /Puducherry from Chennai/);
+  assert.match(options[1].stay, /2 nights/);
+  assert.match(options[1].itinerary[0].detail, /Shore Temple/);
+  assert.equal(options[0].cost, 900 + 2 * 1100 + 3 * 850 + 300);
+  assert.deepEqual(parseTrip(TAMIL_REVISION, trip, '', day).patch, {
+    departure: '2026-12-05', departureTime: 'morning', budget: 5000
+  });
+  assert.deepEqual(parseTrip('பத்து நாட்கள்', trip, 'returnDate', day).patch, {returnDate: '2026-12-13'});
+  assert.deepEqual(parseTrip('௬ பேர்', trip, 'people', day).patch, {people: 6});
+  assert.deepEqual(parseTrip('ஒருவருக்கு ஐந்தாயிரம் அல்லது ஆறாயிரம் ரூபாய்', trip, 'budget', day).doubts,
+    {budget: [5000, 6000]});
+});
+
+test('changes the route pair with the city and keeps older Delhi-area polls valid', () => {
+  const {patch} = parseTrip('Chennai', baseline, '', day);
+  assert.deepEqual(patch, {origin: 'Chennai', places: ['Puducherry', 'Mahabalipuram']});
+  assert.equal(problem({...baseline, ...patch}), '');
+  assert.equal(problem({...baseline, origin: 'Chennai'}), 'places');
+  assert.equal(problem({...baseline, origin: 'Noida'}), '');
+});
 
 test('accepts ten-day plans, dates every day, and scales lodging and daily costs', () => {
   const trip = {...baseline, returnDate: '2026-12-13'};
