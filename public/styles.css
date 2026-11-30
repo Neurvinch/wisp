@@ -38,6 +38,8 @@ h3{letter-spacing:-.045em}
 .voice-panel>p,.review>p,.options-head p{margin:9px 0 16px;color:var(--muted)}
 .language select{font-size:.88rem;border-radius:8px;border:1px solid var(--line);padding:6px 10px;background:#f8f7ff;color:var(--ink)}
 .controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px 13px}
+.starting-city{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:5px 10px;max-width:360px;margin:0 0 16px}
+.starting-city small{grid-column:1/-1;color:var(--muted);font-size:.88rem}
 .primary,.secondary,.plain{border:0;padding:11px 15px;min-height:44px;border-radius:11px;font-weight:650;color:inherit;background:transparent;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:10px;text-align:center}
 .primary{background:var(--violet);color:white}
 .primary:hover{background:#3416ad}
