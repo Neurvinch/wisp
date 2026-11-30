@@ -23,7 +23,7 @@ The browser speech service can require internet access. **Type instead** accepts
 
 ## Scope and dependencies
 
-- Weekend sample routes from Delhi, Noida or Gurugram to Rishikesh and Jaipur. Itineraries and prices are illustrative.
+- Sample routes from Delhi, Noida or Gurugram to Rishikesh and Jaipur. Set any valid departure and return dates or say a duration such as “for ten days.” Stay and daily cost estimates use the full date range. Trips longer than 30 days group later flexible days into a date range. Itineraries and prices are illustrative.
 - Browser Web Speech handles the microphone and readback. Recognition quality varies by browser, locale, speaker and environment. The parser handles common English, Roman Hindi and Devanagari variants, followed by editable confirmation. If it encounters competing budget amounts, it asks which amount to use.
 - Next.js serves the organiser and guest pages and handles the poll API. Polls and votes persist in the `.data` directory or the Compose volume. Use a single instance with persistent storage. The organiser’s browser retains its edit key, and each guest browser can record one current choice per poll version.
 - A localhost poll link works on its originating device. To share across phones, run on a shared network address for a local test or deploy on an HTTPS host for an internet demo. Use that same origin to create and share the poll.
