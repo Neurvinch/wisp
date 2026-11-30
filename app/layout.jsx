@@ -1,7 +1,7 @@
 import '../public/styles.css';
 export const metadata = {
   title: 'PlanKaro | Weekend plans, out loud',
-  description: 'Plan a group trip in Hindi, Indian English or Hinglish.'
+  description: 'Plan a group trip from Delhi or Chennai in Hindi, Indian English, Hinglish or Tamil.'
 };
 
 export default function RootLayout({children}) {
