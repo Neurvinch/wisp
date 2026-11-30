@@ -44,6 +44,7 @@ const currencyPattern = new RegExp(start + amount + '\\s*(?:rupees?|rupaye|र�
 const budgetPattern = new RegExp('(?:₹\\s*|(?:budget|बजट)\\s*(?:of|is|hai|है|:)?\\s*(?:₹\\s*)?)' + amount + end, 'giu');
 const scalePattern = new RegExp(start + '(' + number + ')\\s*(thousand|hazaar|hazar|हजार|हज़ार|k)' + end, 'giu');
 const countPattern = new RegExp(start + '(' + number + ')\\s*(?:log(?:on)?|people|persons?|travell?ers?|friends|members|लोग(?:ों)?|दोस्त|जने)' + end, 'iu');
+const durationPattern = new RegExp(start + '(' + number + ')\\s*[- ]?\\s*(days?|din|दिन|nights?|raatein|raat|रातें|रात)' + end, 'iu');
 const originNames = [
   ['Delhi', /\b(?:new delhi|delhi|dilli)\b|दिल्ली/u],
   ['Gurugram', /\b(?:gurgaon|gurugram)\b|गुरुग्राम|गुड़गांव/u],
@@ -103,10 +104,14 @@ export function parseTrip(raw, previous = {}, focus = '', today = istDate()) {
   if (uniqueAmounts.length > 1) doubts.budget = uniqueAmounts;
   if (uniqueAmounts.length === 1) patch.budget = uniqueAmounts[0];
 
-  const dates = [...input.matchAll(datePattern)];
+  const duration = input.match(durationPattern);
+  const dateInput = duration
+    ? input.slice(0, duration.index) + ' '.repeat(duration[0].length) + input.slice(duration.index + duration[0].length)
+    : input;
+  const dates = [...dateInput.matchAll(datePattern)];
   dates.forEach((match, index) => {
-    const prefix = input.slice(Math.max(0, match.index - 18), match.index);
-    const suffix = input.slice(match.index + match[0].length, dates[index + 1]?.index);
+    const prefix = dateInput.slice(Math.max(0, match.index - 18), match.index);
+    const suffix = dateInput.slice(match.index + match[0].length, dates[index + 1]?.index);
     const returning = index > 0 || (dates.length === 1 && (
       focus === 'returnDate' || focus === 'returnTime'
       || /wapas|vaapas|वापस|return|back|\btak\b|तक/u.test(suffix + ' ' + prefix)
@@ -119,36 +124,54 @@ export function parseTrip(raw, previous = {}, focus = '', today = istDate()) {
     if (period) patch[returning ? 'returnTime' : 'departureTime'] = period;
   });
   if (!dates.length) {
-    const period = matchTime(input);
+    const period = matchTime(dateInput);
     if (period) patch[focus === 'returnTime' || /wapas|वापस|return|back/u.test(input) ? 'returnTime' : 'departureTime'] = period;
   }
+  const departure = patch.departure || previous.departure;
+  if (duration && !patch.returnDate && validDate(departure)) {
+    const count = parseNumber(duration[1]);
+    const nights = count - Number(/^(?:days?|din|दिन)$/u.test(duration[2]));
+    const endDate = new Date(Date.parse(departure) + nights * day);
+    if (nights >= 0 && Number.isFinite(endDate.getTime()) && endDate.getUTCFullYear() <= 9999) {
+      patch.returnDate = isoDate(endDate);
+    }
+  }
   return {patch, doubts};
+}
+export function tripDays(trip) {
+  return (Date.parse(trip.returnDate) - Date.parse(trip.departure)) / day + 1;
 }
 export function problem(trip) {
   if (!originNames.some(([name]) => name === trip.origin)) return 'origin';
   if (!Number.isInteger(trip.people) || trip.people < 1 || trip.people > 50) return 'people';
   if (!validDate(trip.departure)) return 'departure';
   if (!times.slice(1).includes(trip.departureTime)) return 'departureTime';
-  if (!validDate(trip.returnDate) || trip.returnDate < trip.departure
-      || Date.parse(trip.returnDate) - Date.parse(trip.departure) > day * 2) return 'returnDate';
+  if (!validDate(trip.returnDate) || trip.returnDate < trip.departure) return 'returnDate';
   if (!Number.isInteger(trip.budget) || trip.budget < 500 || trip.budget > 100000) return 'budget';
   if (!Array.isArray(trip.places) || trip.places.length !== 2 || !destinations.every(place => trip.places.includes(place))) return 'places';
   return '';
 }
 const samples = {
   Rishikesh: { region: 'Uttarakhand', mood: 'Ganga-side cafés and Himalayan foothills', travel: 'AC bus to Rishikesh', stay: 'Shared hostel rooms in Tapovan', fare: 1700, room: 850, daily: 650, entry: 350,
-    activities: ['Walk the Ram Jhula riverfront and catch Ganga Aarti at Triveni Ghat.', 'Visit Beatles Ashram and take a café break in Tapovan.'] },
+    activities: ['Walk the Ram Jhula riverfront and catch Ganga Aarti at Triveni Ghat.', 'Visit Beatles Ashram and take a café break in Tapovan.', 'Explore the riverfront near Janki Setu.', 'Browse the local markets or plan a yoga session.'] },
   Jaipur: { region: 'Rajasthan', mood: 'Pink sandstone and old-city bazaars', travel: 'Intercity train to Jaipur', stay: 'Shared guesthouse rooms near MI Road', fare: 1450, room: 950, daily: 700, entry: 500,
-    activities: ['See Hawa Mahal and explore Johari Bazaar.', 'Visit Amber Fort and stop for a Rajasthani lunch.'] }
+    activities: ['See Hawa Mahal and explore Johari Bazaar.', 'Visit Amber Fort and stop for a Rajasthani lunch.', 'Explore City Palace and Jantar Mantar.', 'Visit Albert Hall Museum and spend time in the old city.'] }
 };
 export function optionsFor(trip) {
-  const nights = Math.round((Date.parse(trip.returnDate) - Date.parse(trip.departure)) / day);
+  const nights = tripDays(trip) - 1;
   const overnight = nights > 0 && trip.departureTime === 'night';
   const roomNights = Math.max(0, nights - Number(overnight));
   const activityDays = nights + 1 - Number(overnight);
   return trip.places.map(name => {
     const sample = samples[name];
-    const itinerary = Array.from({length: nights + 1}, (_, index) => {
+    const daysToShow = nights < 30 ? nights + 1 : 15;
+    const itinerary = Array.from({length: daysToShow}, (_, row) => {
+      if (nights >= 30 && row === 13) {
+        return {date: isoDate(Date.parse(trip.departure) + row * day),
+          endDate: isoDate(Date.parse(trip.returnDate) - day),
+          detail: 'Suggested free days for local outings, rest, or activities you choose.'};
+      }
+      const index = nights >= 30 && row === 14 ? nights : row;
       const date = isoDate(Date.parse(trip.departure) + index * day);
       if (index === 0 && overnight) return {date, detail: 'Leave ' + trip.origin + ' at night and travel overnight.'};
       const first = index === Number(overnight);
@@ -157,7 +180,8 @@ export function optionsFor(trip) {
       if (first && !overnight) detail += 'Leave ' + trip.origin + ' in the ' + (trip.departureTime === 'any time' ? 'morning' : trip.departureTime) + '. ';
       if (last && ['early morning', 'morning'].includes(trip.returnTime)) detail += 'Travel back to ' + trip.origin + ' in time for the morning return.';
       else {
-        detail += sample.activities[first ? 0 : 1];
+        const activityIndex = index - Number(overnight);
+        detail += sample.activities[activityIndex] ?? 'Keep this day free for a local outing or rest.';
         if (last) detail += ' Return to ' + trip.origin + (trip.returnTime && trip.returnTime !== 'any time' ? ' by ' + trip.returnTime : '') + '.';
       }
       return {date, detail};
