@@ -1,0 +1,9 @@
+services:
+  plankaro:
+    build: .
+    ports:
+      - "3000:3000"
+    volumes:
+      - polls:/app/.data
+volumes:
+  polls:
