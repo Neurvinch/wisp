@@ -1,4 +1,4 @@
-import {SAMPLE, REVISION, destinations, fields, times, money, dateLabel, parseTrip, problem, optionsFor} from './trip.mjs';
+import {SAMPLE, REVISION, destinations, fields, times, money, dateLabel, parseTrip, problem, optionsFor, tripDays} from './trip.mjs';
 
 const $ = id => document.getElementById(id);
 const guestId = location.pathname.match(/^\/poll\/([a-f0-9-]{36})$/)?.[1];
@@ -30,6 +30,7 @@ function status(id, message = '') {
 }
 const context = trip => [
   trip.origin, trip.people + (trip.people === 1 ? ' traveller' : ' travellers'),
+  new Intl.NumberFormat('en-IN', {style: 'unit', unit: 'day', unitDisplay: 'long'}).format(tripDays(trip)),
   dateLabel(trip.departure) + ' ' + (trip.departureTime === 'any time' ? '' : trip.departureTime + ' ') + 'to ' + dateLabel(trip.returnDate)
     + (trip.returnTime && trip.returnTime !== 'any time' ? ' ' + trip.returnTime : ''),
   money(trip.budget) + ' budget per person'
@@ -52,7 +53,8 @@ function renderCards(options, trip, totals, guest, selected) {
         <div class="card-title"><h3>${name}</h3><div class="price">${money(option.cost)}<small>estimate per person</small></div></div>
         <p>${escape(option.mood)}${option.cost > trip.budget ? ' · Over your budget' : ''}</p>
         <dl class="transport"><div><dt>Transport</dt><dd>${escape(option.transport)}</dd></div><div><dt>Stay</dt><dd>${escape(option.stay)}</dd></div></dl>
-        <ol class="trip-log">${option.itinerary.map(stop => '<li><b>' + dateLabel(stop.date) + '</b>' + escape(stop.detail) + '</li>').join('')}</ol>
+        <ol class="trip-log">${option.itinerary.map(stop => '<li><b>' + dateLabel(stop.date)
+          + (stop.endDate ? ' to ' + dateLabel(stop.endDate) : '') + '</b>' + escape(stop.detail) + '</li>').join('')}</ol>
         ${vote}
       </div>
     </article>`;
@@ -64,10 +66,10 @@ async function guestView() {
   $('app').className = 'guest';
   for (const selector of ['.hero', '.workspace']) document.querySelector(selector).hidden = true;
   $('share').hidden = true;
-  $('options-title').textContent = 'Vote on your weekend trip';
+  $('options-title').textContent = 'Vote on your trip';
   $('options-section').hidden = false;
   $('options-context').textContent = 'Loading poll…';
-  document.title = 'Vote on your weekend trip · PlanKaro';
+  document.title = 'Vote on your trip · PlanKaro';
   const key = 'plankaro-vote-' + guestId;
   let poll;
   let vote = read(key, {});
@@ -136,7 +138,7 @@ function organiserView() {
     people: 'Kitne log ja rahe hain?',
     departure: 'Kis din nikalna hai?',
     departureTime: 'Subah nikalna hai ya raat ko?',
-    returnDate: 'Kab tak wapas aana hai? Choose a date within two days of departure.',
+    returnDate: 'Kab tak wapas aana hai? Give a return date on or after departure, or say how many days.',
     budget: 'Per person budget kitna hai?',
     places: 'Rishikesh aur Jaipur compare karun? Say both names or select them below.'
   };
@@ -416,7 +418,7 @@ function organiserView() {
       const url = new URL('/poll/' + shared.id, location.origin).href;
       $('poll-link').value = url;
       $('guest-link').href = url;
-      $('whatsapp').href = 'https://wa.me/?text=' + encodeURIComponent('Vote on our weekend trip: ' + url);
+      $('whatsapp').href = 'https://wa.me/?text=' + encodeURIComponent('Vote on our trip: ' + url);
       $('share-note').textContent = ['localhost', '127.0.0.1'].includes(location.hostname)
         ? 'This local link opens on this device. Open the app on a shared host for friends to vote from their phones.'
         : 'Friends can vote without signing up.';
