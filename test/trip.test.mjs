@@ -5,6 +5,31 @@ import {SAMPLE, REVISION, istDate, optionsFor, parseTrip, problem} from '../publ
 const day = '2026-11-30';
 const baseline = parseTrip(SAMPLE, {}, '', day).patch;
 
+test('accepts ten-day plans, dates every day, and scales lodging and daily costs', () => {
+  const trip = {...baseline, returnDate: '2026-12-13'};
+  assert.equal(problem(trip), '');
+  for (const option of optionsFor(trip)) {
+    assert.equal(option.itinerary.length, 10);
+    assert.equal(option.itinerary.at(-1).date, '2026-12-13');
+    assert.match(option.stay, /8 nights/);
+  }
+  assert.deepEqual(parseTrip('for ten days', baseline, 'returnDate', day).patch, {returnDate: '2026-12-13'});
+  assert.deepEqual(parseTrip('10 din', baseline, 'returnDate', day).patch, {returnDate: '2026-12-13'});
+  assert.deepEqual(parseTrip('ten nights', baseline, 'returnDate', day).patch, {returnDate: '2026-12-14'});
+  assert.equal(optionsFor(trip)[0].cost, 1700 + 8 * 850 + 9 * 650 + 350);
+  assert.equal(problem({...trip, returnDate: '2026-12-03'}), 'returnDate');
+});
+
+test('groups flexible days on long trips while keeping the actual return date and cost', () => {
+  const trip = {...baseline, returnDate: '2027-01-13'};
+  assert.equal(problem(trip), '');
+  const [option] = optionsFor(trip);
+  assert.equal(option.itinerary.at(-2).endDate, '2027-01-12');
+  assert.equal(option.itinerary.at(-1).date, '2027-01-13');
+  assert.match(option.stay, /39 nights/);
+  assert.equal(option.cost, 1700 + 39 * 850 + 40 * 650 + 350);
+});
+
 test('reads the demo transcript and keeps the weekend in IST', () => {
   assert.equal(istDate(new Date('2026-11-29T19:00:00Z')), day);
   assert.deepEqual(baseline, {
