@@ -3,6 +3,18 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "scripts": {"start": "node server.mjs", "test": "node --test"},
-  "engines": {"node": ">=22"}
+  "scripts": {
+    "start": "next start",
+    "test": "node --test",
+    "dev": "next dev",
+    "build": "next build"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "next": "16.4.6",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  }
 }

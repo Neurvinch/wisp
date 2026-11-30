@@ -5,10 +5,12 @@ Plan a weekend trip by speaking in Hindi, Indian English or Hinglish. PlanKaro i
 ## Run it
 
 ```sh
-docker compose up --build
+docker compose up
 ```
 
-Open http://localhost:3000 in Chrome. To run directly with Node.js 22 or newer, use `npm start`. Both paths start without a package install or API keys.
+Open http://localhost:3000 in Chrome. For local development with Node.js 22 or newer, run `npm ci` followed by `npm run dev`. To run the production server locally, use `npm run build` followed by `npm start`. No API keys are required.
+
+See [.env.example](.env.example) for optional settings. Set `PORT` in your shell before starting Next.js if you need another port. Copy the sample to `.env` to override the poll directory.
 
 ## Try the voice flow
 
@@ -23,7 +25,7 @@ The browser speech service can require internet access. **Type instead** accepts
 
 - Weekend sample routes from Delhi, Noida or Gurugram to Rishikesh and Jaipur. Itineraries and prices are illustrative.
 - Browser Web Speech handles the microphone and readback. Recognition quality varies by browser, locale, speaker and environment. The parser handles common English, Roman Hindi and Devanagari variants, followed by editable confirmation. If it encounters competing budget amounts, it asks which amount to use.
-- The Node server keeps shared polls and votes in the `.data` directory or the Compose volume. Use a single instance with persistent storage. The organiser’s browser retains its edit key, and each guest browser can record one current choice per poll version.
+- Next.js serves the organiser and guest pages and handles the poll API. Polls and votes persist in the `.data` directory or the Compose volume. Use a single instance with persistent storage. The organiser’s browser retains its edit key, and each guest browser can record one current choice per poll version.
 - A localhost poll link works on its originating device. To share across phones, run on a shared network address for a local test or deploy on an HTTPS host for an internet demo. Use that same origin to create and share the poll.
 
 Run `npm test` to verify transcript variants, IST dates, ambiguous amounts and revisions.

@@ -1,4 +1,6 @@
 .git
 .data
+.env
 node_modules
+.next
 submission
