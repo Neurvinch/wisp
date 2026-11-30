@@ -1,10 +1,11 @@
 import Script from 'next/script';
+import {startingCities} from '../public/trip.mjs';
 
 export default function Planner() {
   return (<>
     <header className="site-head">
     <a className="brand" href="/" aria-label="PlanKaro home"><span className="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>Plan<span>Karo</span></a>
-    <span className="voice-label">Hindi · English · Hinglish</span>
+    <span className="voice-label">Hindi · English · Hinglish · தமிழ்</span>
   </header>
   <main id="app">
     <section className="hero" aria-labelledby="hero-title">
@@ -19,8 +20,16 @@ export default function Planner() {
     </section>
     <section className="workspace" aria-label="Trip planner">
       <section className="voice-panel" aria-labelledby="voice-title">
-        <div className="panel-head"><h2 id="voice-title">Start a trip</h2><label className="language"><span className="sr-only">Recognition language</span><select id="language"><option value="en-IN">Hinglish / English</option><option value="hi-IN">हिन्दी / Hindi</option></select></label></div>
+        <div className="panel-head"><h2 id="voice-title">Start a trip</h2><label className="language"><span className="sr-only">Recognition language</span><select id="language"><option value="en-IN">Hinglish / English</option><option value="hi-IN">हिन्दी / Hindi</option><option value="ta-IN">தமிழ் / Tamil</option></select></label></div>
         <p id="voice-guide">Speak naturally, just like you would in the group chat.</p>
+        <div className="starting-city">
+          <label htmlFor="starting-city" id="starting-city-label">Starting city</label>
+          <select id="starting-city" defaultValue="" aria-describedby="city-help">
+            <option value="" disabled>Choose or say a city</option>
+            {startingCities.map(city => <option key={city} value={city}>{city}</option>)}
+          </select>
+          <small id="city-help">For now, start from Delhi or Chennai.</small>
+        </div>
         <div className="controls">
           <button id="mic" className="primary"><span className="mic-icon" aria-hidden="true"></span><span id="mic-label">Speak your trip plan</span></button>
           <button id="type-toggle" className="plain" aria-controls="text-form" aria-expanded="false">Type instead</button>
