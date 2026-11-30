@@ -47,7 +47,7 @@ export default function Planner() {
       </section>
     </section>
     <section className="options-section" id="options-section" aria-labelledby="options-title" hidden>
-      <div className="options-head"><div><h2 id="options-title">Your weekend options</h2><p id="options-context"></p></div><button id="share" className="primary">Share poll</button></div>
+      <div className="options-head"><div><h2 id="options-title">Your trip options</h2><p id="options-context"></p></div><button id="share" className="primary">Share poll</button></div>
       <div id="share-box" className="share-box" hidden>
         <label htmlFor="poll-link">Guest poll link</label>
         <input id="poll-link" readOnly />
