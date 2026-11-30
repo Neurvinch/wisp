@@ -1,4 +1,19 @@
-import {SAMPLE, REVISION, destinations, fields, times, money, dateLabel, parseTrip, problem, optionsFor, tripDays} from './trip.mjs';
+import {SAMPLE, REVISION, CHENNAI_SAMPLE, TAMIL_SAMPLE, TAMIL_DELHI_SAMPLE, TAMIL_REVISION,
+  startingCities, destinationsFor, photos, fields, times, money, dateLabel, parseTrip, problem, optionsFor, tripDays} from './trip.mjs';
+
+const tamilNames = {Delhi: 'டெல்லி', Chennai: 'சென்னை', Rishikesh: 'ரிஷிகேஷ்', Jaipur: 'ஜெய்ப்பூர்',
+  Puducherry: 'புதுச்சேரி', Mahabalipuram: 'மாமல்லபுரம்'};
+const tamilTimes = {'early morning': 'அதிகாலை', morning: 'காலை', afternoon: 'மதியம்',
+  evening: 'மாலை', night: 'இரவு', 'any time': 'எப்போது வேண்டுமானாலும்'};
+const tamilPrompts = {
+  origin: 'டெல்லி அல்லது சென்னையிலிருந்து புறப்படுகிறீர்களா?',
+  people: 'எத்தனை பேர் பயணம் செய்கிறீர்கள்?',
+  departure: 'எந்த நாளில் புறப்பட வேண்டும்?',
+  departureTime: 'காலையிலா அல்லது இரவிலா புறப்பட வேண்டும்?',
+  returnDate: 'எப்போது திரும்ப வேண்டும்? தேதியையோ எத்தனை நாட்கள் என்பதையோ சொல்லுங்கள்.',
+  budget: 'ஒருவருக்கு எவ்வளவு செலவு செய்யலாம்?',
+  places: 'ஒப்பிட இரண்டு இடங்களையும் தேர்வு செய்யுங்கள்.'
+};
 
 const $ = id => document.getElementById(id);
 const guestId = location.pathname.match(/^\/poll\/([a-f0-9-]{36})$/)?.[1];
@@ -47,7 +62,7 @@ function renderCards(options, trip, totals, guest, selected) {
           + (selected === option.name ? 'Voted for ' : 'Vote for ') + name + '</button>'
       : totals ? '<p class="vote-total">' + voteCount + (voteCount === 1 ? ' vote' : ' votes') + '</p>' : '';
     return `<article class="trip-card">
-      <img class="card-image" src="/${photo}.jpg" alt="${name === 'Jaipur' ? 'Hawa Mahal in Jaipur' : 'Ram Jhula over the Ganga in Rishikesh'}">
+      <img class="card-image" src="/${photo}.jpg" alt="${escape(photos[option.name])}">
       <div class="card-content">
         <div class="card-region">${escape(option.region)}</div>
         <div class="card-title"><h3>${name}</h3><div class="price">${money(option.cost)}<small>estimate per person</small></div></div>
@@ -121,48 +136,81 @@ function organiserView() {
   let pending = false;
   let retry = false;
   let totalCheck;
+  const inTamil = () => $('language').value === 'ta-IN';
+  const selectedCity = () => draft?.origin ?? confirmed?.origin ?? $('starting-city').value;
+  const exampleText = () => {
+    if (confirmed) return inTamil() ? TAMIL_REVISION : REVISION;
+    const city = selectedCity();
+    if (inTamil()) return city === 'Delhi' ? TAMIL_DELHI_SAMPLE : TAMIL_SAMPLE;
+    return city === 'Chennai' ? CHENNAI_SAMPLE : SAMPLE;
+  };
   const remember = () => save(key, {confirmed, shared});
   const say = message => {
     if (!window.speechSynthesis || !message) return;
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(message);
-    const locales = $('language').value === 'hi-IN' ? ['hi-IN', 'en-IN'] : ['en-IN', 'hi-IN'];
+    const locales = inTamil() ? ['ta-IN'] : $('language').value === 'hi-IN' ? ['hi-IN', 'en-IN'] : ['en-IN', 'hi-IN'];
     const voices = speechSynthesis.getVoices();
-    utterance.voice = locales.map(locale => voices.find(voice => voice.lang === locale)).find(Boolean) ?? null;
+    const voice = locales.map(locale => voices.find(voice => voice.lang.toLowerCase() === locale.toLowerCase())).find(Boolean)
+      ?? (inTamil() ? voices.find(voice => /^ta(?:-|$)/i.test(voice.lang)) : null);
+    utterance.voice = voice ?? null;
     utterance.lang = utterance.voice?.lang ?? locales[0];
     utterance.rate = .93;
     window.speechSynthesis.speak(utterance);
   };
   const prompts = {
-    origin: 'Kis shehar se nikalna hai? Delhi, Noida ya Gurugram?',
+    origin: 'Kis shehar se nikalna hai? Delhi ya Chennai?',
     people: 'Kitne log ja rahe hain?',
     departure: 'Kis din nikalna hai?',
     departureTime: 'Subah nikalna hai ya raat ko?',
     returnDate: 'Kab tak wapas aana hai? Give a return date on or after departure, or say how many days.',
     budget: 'Per person budget kitna hai?',
-    places: 'Rishikesh aur Jaipur compare karun? Say both names or select them below.'
+    places: 'Select both destinations to compare them.'
   };
+  const promptFor = field => inTamil() ? tamilPrompts[field] : prompts[field];
   const readback = trip => {
-    const details = [
+    const tamil = inTamil();
+    const details = (tamil ? [
+      trip.origin && (tamilNames[trip.origin] || trip.origin) + ' தொடக்க நகரம்',
+      trip.people && trip.people + ' பேர்',
+      trip.departure && dateLabel(trip.departure, 'ta-IN') + ' ' + (tamilTimes[trip.departureTime] ?? '') + ' புறப்படலாம்',
+      trip.returnDate && dateLabel(trip.returnDate, 'ta-IN') + (trip.returnTime && trip.returnTime !== 'any time'
+        ? ' ' + tamilTimes[trip.returnTime] : '') + ' திரும்பலாம்',
+      trip.budget && 'ஒருவருக்கு ' + trip.budget.toLocaleString('en-IN') + ' ரூபாய்'
+    ] : [
       trip.origin && trip.origin + ' se',
       trip.people && trip.people + ' log',
       trip.departure && dateLabel(trip.departure) + (trip.departureTime ? ' ' + trip.departureTime : '') + ' se',
       trip.returnDate && dateLabel(trip.returnDate) + (trip.returnTime && trip.returnTime !== 'any time' ? ' ' + trip.returnTime : '') + ' tak',
       trip.budget && money(trip.budget) + ' per person'
-    ].filter(Boolean);
+    ]).filter(Boolean);
     if (focus) {
       const choices = doubts[focus];
-      if (focus === 'budget' && choices?.length > 1) return choices.map(money).join(' ya ') + ' per person?';
-      return (details.length ? details.join(', ') + '. ' : '') + prompts[focus];
+      if (focus === 'budget' && choices?.length > 1) {
+        return tamil ? 'ஒருவருக்கு ' + choices.map(money).join(' அல்லது ') + '?'
+          : choices.map(money).join(' ya ') + ' per person?';
+      }
+      return (details.length ? details.join(', ') + '. ' : '') + promptFor(focus);
     }
-    return details.join(', ') + '. ' + trip.places.join(' aur ') + ' compare karun?';
+    return details.join(', ') + '. ' + (tamil
+      ? trip.places.map(place => tamilNames[place]).join(' மற்றும் ') + ' ஆகிய இடங்களை ஒப்பிடலாமா?'
+      : trip.places.join(' aur ') + ' compare karun?');
   };
   function formMarkup() {
     return Object.entries(fields).map(([key, label]) => {
       const value = draft[key] ?? '';
       const invalid = key === focus ? ' class="flag" aria-invalid="true"' : '';
+      if (key === 'origin') {
+        const cities = startingCities.includes(value) || !destinationsFor(value).length ? startingCities : [...startingCities, value];
+        return '<div class="field"><label for="field-origin">' + label + '</label>'
+          + '<select id="field-origin" name="origin"' + invalid + '><option value="">Choose a city</option>'
+          + cities.map(city => '<option value="' + city + '"' + (value === city ? ' selected' : '') + '>' + city + '</option>').join('')
+          + '</select></div>';
+      }
       if (key === 'places') {
-        return '<fieldset class="field"><legend>' + label + '</legend>' + destinations.map(place =>
+        const available = destinationsFor(draft.origin);
+        if (!available.length) return '';
+        return '<fieldset class="field"><legend>' + label + '</legend>' + available.map(place =>
           '<label><input type="checkbox" name="places" value="' + place + '" ' + (value.includes(place) ? 'checked' : '') + '> ' + place + '</label>'
         ).join('') + '</fieldset>';
       }
@@ -180,14 +228,30 @@ function organiserView() {
   }
   function updateControls() {
     $('voice-title').textContent = confirmed ? 'Update your trip' : 'Start a trip';
-    $('voice-guide').textContent = confirmed ? 'Say what changed. The other trip details stay in place.' : 'Speak naturally, just like you would in the group chat.';
-    const example = confirmed ? REVISION : SAMPLE;
-    $('sample-quote').textContent = '“' + example + '”';
+    $('voice-guide').textContent = inTamil()
+      ? (confirmed ? 'என்ன மாற்றம் வேண்டும் என்று சொல்லுங்கள்.' : 'உங்கள் பயணத் திட்டத்தை இயல்பாகச் சொல்லுங்கள்.')
+      : (confirmed ? 'Say what changed. The other trip details stay in place.' : 'Speak naturally, just like you would in the group chat.');
+    $('voice-guide').lang = inTamil() ? 'ta-IN' : 'en-IN';
+    $('starting-city-label').textContent = inTamil() ? 'தொடக்க நகரம்' : 'Starting city';
+    $('city-help').textContent = inTamil() ? 'தற்போது டெல்லி அல்லது சென்னையிலிருந்து தொடங்கலாம்.' : 'For now, start from Delhi or Chennai.';
+    $('city-help').lang = $('starting-city-label').lang = inTamil() ? 'ta-IN' : 'en-IN';
+    const city = selectedCity();
+    $('starting-city').value = startingCities.includes(city) ? city : '';
+    $('sample-quote').textContent = '“' + exampleText() + '”';
+    $('sample-quote').lang = inTamil() ? 'ta-IN' : 'en-IN';
+    const gallery = destinationsFor(city || (inTamil() ? 'Chennai' : 'Delhi'));
+    document.querySelectorAll('.collage .photo').forEach((card, index) => {
+      const place = gallery[index];
+      if (!place) return;
+      const src = '/' + place.toLowerCase() + '.jpg';
+      if (card.querySelector('img').getAttribute('src') !== src) card.querySelector('img').src = src;
+      card.querySelector('span').textContent = place;
+    });
     $('example').textContent = confirmed ? 'Try an example update' : 'Try an example';
     $('mic').classList.toggle('recording', Boolean(session));
     $('listening').hidden = !session;
     $('mic-label').textContent = session ? 'Stop recording' : retry ? 'Try again'
-      : draft ? focus ? 'Speak your reply' : 'Say “haan” to confirm'
+      : draft ? focus ? 'Speak your reply' : inTamil() ? 'Say “சரி” to confirm' : 'Say “haan” to confirm'
       : confirmed ? 'Speak an update' : 'Speak your trip plan';
   }
   function refreshReview(speak = true, rebuild = true) {
@@ -197,6 +261,7 @@ function organiserView() {
       latest = readback(draft);
       if (rebuild) $('fields').innerHTML = formMarkup();
       $('readback').textContent = latest;
+      $('readback').lang = inTamil() ? 'ta-IN' : 'en-IN';
       $('confirm').disabled = Boolean(focus) || pending;
       $('confirm').textContent = confirmed ? 'Confirm update' : 'Confirm and compare';
       $('cancel').hidden = !confirmed;
@@ -211,12 +276,13 @@ function organiserView() {
     status('speech-status');
     $('transcript').textContent = value;
     $('transcript').hidden = false;
-    if (draft && /^(?:haan|han|ha|ha[nm]ji|yes|yep|हाँ|हां|जी हाँ|sahi hai|ठीक है)(?:[\s,.!]+(?:ji|please|kar[io]|karo|करो))?[\s.!]*$/iu.test(value.trim())) {
+    if (draft && /^(?:haan|han|ha|ha[nm]ji|yes|yep|हाँ|हां|जी हाँ|sahi hai|ठीक है|ஆம்|ஆமாம்|சரி|ஓகே|aamam|sari)(?:[\s,.!]+(?:ji|please|kar[io]|karo|करो|சரி))?[\s.!]*$/iu.test(value.trim())) {
       if (focus) { say(latest); return; }
       void confirm();
       return;
     }
-    const base = draft ?? confirmed ?? {};
+    const city = $('starting-city').value;
+    const base = draft ?? confirmed ?? (city ? {origin: city, places: [...destinationsFor(city)]} : {});
     const result = parseTrip(value, base, focus);
     const parsedAlternatives = alternatives.map(text => parseTrip(text, base, focus).patch);
     if (result.patch.budget) {
@@ -233,12 +299,15 @@ function organiserView() {
       ));
       const unique = [...new Set(disputed)];
       if (unique.length === 1) {
-        result.doubts[unique[0]] = [];
-        delete result.patch[unique[0]];
+        const field = unique[0];
+        result.doubts[field] = [];
+        delete result.patch[field];
+        if (field === 'origin') delete result.patch.places;
       }
     }
     if (!Object.keys(result.patch).length && !Object.keys(result.doubts).length) {
-      const message = draft && focus ? prompts[focus]
+      const message = draft && focus ? promptFor(focus) : inTamil()
+        ? 'பயண விவரங்கள் புரியவில்லை. நகரம், தேதிகள், எத்தனை பேர் அல்லது செலவுத் தொகையைச் சொல்லுங்கள்.'
         : 'Plan samajh nahi aaya. Tell me your city, dates, group size or budget.';
       status('speech-status', message);
       retry = true;
@@ -249,7 +318,7 @@ function organiserView() {
     for (const key of Object.keys(result.patch)) delete doubts[key];
     doubts = {...doubts, ...result.doubts};
     draft = {...base, ...result.patch};
-    const isRevision = Boolean(confirmed && !focus && !Object.keys(doubts).length && !problem(draft));
+    const isRevision = Boolean(!inTamil() && confirmed && !focus && !Object.keys(doubts).length && !problem(draft));
     refreshReview(!isRevision);
     if (isRevision) {
       const changes = [];
@@ -293,7 +362,7 @@ function organiserView() {
     let confidence = 1;
     let failed = false;
     const unclear = () => {
-      const message = 'Aapki awaaz clear nahi aayi. Phir se bolenge?';
+      const message = inTamil() ? 'உங்கள் குரல் தெளிவாகக் கேட்கவில்லை. மீண்டும் சொல்ல முடியுமா?' : 'Aapki awaaz clear nahi aayi. Phir se bolenge?';
       status('speech-status', message);
       retry = true;
       say(message);
@@ -373,7 +442,9 @@ function organiserView() {
     refreshReview(false);
     showOptions(totals);
     $('options-title').scrollIntoView({block: 'nearest'});
-    say(optionsFor(confirmed).map(option => option.name + ' lagbhag ' + option.cost + ' rupees per person').join(', aur ') + '.');
+    say(optionsFor(confirmed).map(option => inTamil()
+      ? tamilNames[option.name] + ' செல்ல ஒருவருக்கு சுமார் ' + option.cost + ' ரூபாய்'
+      : option.name + ' lagbhag ' + option.cost + ' rupees per person').join(inTamil() ? '. ' : ', aur ') + '.');
   }
   async function confirm() {
     if (!draft || focus || pending) return;
@@ -432,6 +503,17 @@ function organiserView() {
   }
 
   $('mic').addEventListener('click', startSpeech);
+  $('language').addEventListener('change', () => refreshReview(false, false));
+  function changeCity(value) {
+    const previous = draft ?? confirmed;
+    if (previous && previous.origin !== value) {
+      draft = {...previous, origin: value, places: [...destinationsFor(value)]};
+      delete doubts.origin;
+      delete doubts.places;
+      refreshReview(false);
+    } else updateControls();
+  }
+  $('starting-city').addEventListener('change', event => changeCity(event.target.value));
   $('type-toggle').addEventListener('click', () => openTyping($('text-form').hidden));
   $('text-form').addEventListener('submit', event => {
     event.preventDefault();
@@ -440,10 +522,15 @@ function organiserView() {
     $('typed').value = '';
     receive(text);
   });
-  $('example').addEventListener('click', () => receive(confirmed ? REVISION : SAMPLE));
+  $('example').addEventListener('click', () => receive(exampleText()));
   $('summary-form').addEventListener('change', event => {
     const {name, value} = event.target;
     if (!draft || !Object.hasOwn(fields, name)) return;
+    if (name === 'origin') {
+      changeCity(value);
+      $('field-origin').focus();
+      return;
+    }
     if (name === 'places') draft.places = [...$('fields').querySelectorAll('[name=places]:checked')].map(input => input.value);
     else if (name === 'people' || name === 'budget') draft[name] = value ? Number(value) : '';
     else draft[name] = value.trim();
